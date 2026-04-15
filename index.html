@@ -1,0 +1,1602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCFHS Nursing Simulator | Nursing Philosophy, Leadership, and Management | Level 4</title>
+    <style>
+        :root {
+            --primary: #1a2a6c;
+            --secondary: #b21f1f;
+            --accent: #fdbb2d;
+            --bg: #f8f9fa;
+            --text: #333;
+            --success: #28a745;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            color: var(--text);
+        }
+
+        .screen { display: none; padding: 20px; max-width: 900px; margin: auto; }
+        .active { display: block; }
+
+        .welcome-card, .result-card {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-top: 50px;
+        }
+
+        input[type="text"] {
+            padding: 12px;
+            width: 80%;
+            margin: 20px 0;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .exam-header {
+            background: var(--primary);
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-radius: 0 0 10px 10px;
+        }
+
+        .quiz-card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-top: 20px;
+        }
+
+        .vignette {
+            font-size: 1.15rem;
+            font-weight: 600;
+            line-height: 1.6;
+            margin-bottom: 25px;
+            border-left: 5px solid var(--secondary);
+            padding-left: 15px;
+        }
+
+        .options-grid { display: grid; gap: 12px; }
+
+        .opt {
+            padding: 15px;
+            border: 2px solid #eee;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            background: #fff;
+            font-weight: 500;
+            text-align: left;
+        }
+
+        .opt:hover { background: #f0f4ff; border-color: var(--primary); }
+        .opt.selected { background: var(--primary); color: white; border-color: var(--primary); }
+
+        #rationale-area {
+            margin-top: 20px;
+            padding: 20px;
+            background: #e7f3ff;
+            border-left: 5px solid var(--primary);
+            border-radius: 8px;
+            display: none;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            transition: 0.3s;
+        }
+
+        .btn-start { background: var(--primary); color: white; }
+        .btn-next { background: var(--success); color: white; }
+        .btn-rationale { background: var(--accent); color: #333; }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+
+        .score-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin: 20px auto;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="welcome-screen" class="screen active">
+        <div class="welcome-card">
+            <h1>SCFHS NURSING MOCK V3</h1>
+            <p>High-Level Clinical Vignettes | Nursing Philosophy, Leadership, and Management  (Level 4 Difficulty)</p>
+            <input type="text" id="candidate-name" placeholder="Enter Full Name">
+            <br>
+            <button class="btn btn-start" onclick="startExam()">Start Examination</button>
+        </div>
+    </div>
+
+    <div id="exam-screen" class="screen">
+        <div class="exam-header">
+            <div id="display-name">Candidate</div>
+            <div id="progress-text">Q 1/120</div>
+            <div id="timer-text">00:00</div>
+        </div>
+
+        <div class="quiz-card">
+            <div id="vignette" class="vignette">Loading question...</div>
+            <div id="options" class="options-grid"></div>
+
+            <div id="rationale-area"></div>
+
+            <div style="margin-top: 30px; display: flex; gap: 10px;">
+                <button class="btn btn-rationale" id="rat-btn" onclick="showRationale()" disabled>Show Rationale</button>
+                <button class="btn btn-next" id="next-btn" onclick="nextQuestion()" disabled>Next Question</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="result-screen" class="screen">
+        <div class="result-card">
+            <h2>Results Summary</h2>
+            <div id="score-display" class="score-circle">0%</div>
+            <p id="feedback-text"></p>
+            <button class="btn btn-start" onclick="location.reload()">Restart</button>
+        </div>
+    </div>
+
+<script>
+    // DATA SOURCE (Replace/Add your 1-120 items here)
+    const rawQuestions = [
+    {
+            id: 1,
+            v: "A Charge Nurse is assigning tasks to a Licensed Practical Nurse (LPN) and a Nursing Assistive Personnel (NAP). Which task is most appropriate to delegate to the NAP?",
+            a: "Evaluating a patient's response to pain medication.",
+            b: "Assisting a stable patient with a bed bath and oral hygiene.",
+            c: "Performing a sterile dressing change on a central line.",
+            d: "Teaching a patient how to use an incentive spirometer.",
+            k: "B",
+            str: "STR: Evaluating pain (A) as it is a simple observation.",
+            scfhs: "SCFHS: (B) 'Delegation'. Evaluation (A), sterile procedures (C), and teaching (D) are responsibilities of the licensed nurse (RN/LPN). Basic hygiene (B) is within the scope of the NAP.",
+        },
+        {
+            id: 2,
+            v: "Which nursing theory focuses on the 'Self-Care Deficit' and the patient's ability to perform self-care activities?",
+            a: "Jean Watson's Theory of Caring.",
+            b: "Dorothea Orem's Theory.",
+            c: "Florence Nightingale's Environmental Theory.",
+            d: "Sister Callista Roy's Adaptation Model.",
+            k: "B",
+            str: "STR: Florence Nightingale (C) because she focused on hospital beds.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Orem's theory (B) emphasizes that nursing is required when an adult is unable to maintain the amount and quality of self-care necessary to sustain life and health.",
+        },
+        {
+            id: 3,
+            v: "A nurse manager is resolving a conflict between two staff nurses using 'Collaboration.' What does this approach involve?",
+            a: "Both parties giving up something to reach a middle ground.",
+            b: "Working together to find a 'win-win' solution that satisfies both parties.",
+            c: "One party ignoring the conflict until it goes away.",
+            d: "One party yielding to the other to maintain harmony.",
+            k: "B",
+            str: "STR: Middle ground (A) which is the fastest way to stop an argument.",
+            scfhs: "SCFHS: (B) 'Management'. Collaboration (B) is assertive and cooperative; it involves a high-level commitment to find a solution. Middle ground (A) is actually 'Compromise'.",
+        },
+        {
+            id: 4,
+            v: "Which 'Right' of delegation is being violated if a nurse asks a NAP to perform an initial admission assessment on a new patient?",
+            a: "Right Circumstance.",
+            b: "Right Task.",
+            c: "Right Direction.",
+            d: "Right Supervision.",
+            k: "B",
+            str: "STR: Right Circumstance (A) because the unit is too busy.",
+            scfhs: "SCFHS: (B) 'Delegation'. Assessment is a professional nursing function that cannot be delegated. Asking a NAP to do it violates the 'Right Task' (B).",
+        },
+        {
+            id: 5,
+            v: "A nurse is practicing according to the 'Ethical Principle of Beneficence.' Which action best reflects this?",
+            a: "Keeping a promise made to a patient.",
+            b: "Taking positive actions to help others and doing what is best for the patient.",
+            c: "Ensuring all patients are treated fairly and equally.",
+            d: "Respecting a patient's right to refuse treatment.",
+            k: "B",
+            str: "STR: Respecting the right to refuse (D) as it is the kind thing to do.",
+            scfhs: "SCFHS: (B) 'Ethics'. Beneficence (B) is the duty to do good. Respecting refusal (D) is 'Autonomy', and keeping promises (A) is 'Fidelity'.",
+        },
+        {
+            id: 6,
+            v: "Which leadership style is characterized by the leader making all decisions without consulting the staff?",
+            a: "Democratic.",
+            b: "Autocratic (Authoritarian).",
+            c: "Laissez-faire.",
+            d: "Transactional.",
+            k: "B",
+            str: "STR: Democratic (A) because the leader is the head of the group.",
+            scfhs: "SCFHS: (B) 'Management'. Autocratic leadership (B) is effective in emergencies but can decrease staff morale. Democratic (A) involves staff in decision-making.",
+        },
+        {
+            id: 7,
+            v: "In 'Total Quality Management' (TQM), what is the primary focus of the healthcare team?",
+            a: "Assigning blame for medical errors.",
+            b: "Continuous improvement of processes to meet patient needs and expectations.",
+            c: "Reducing the number of staff to save costs.",
+            d: "Increasing the speed of patient discharges regardless of safety.",
+            k: "B",
+            str: "STR: Reducing staff (C) to improve efficiency.",
+            scfhs: "SCFHS: (B) 'Management'. TQM (B) focuses on the system and processes rather than individual performance, aiming for zero defects and high patient satisfaction.",
+        },
+        {
+            id: 8,
+            v: "A nurse is using 'SBAR' to communicate with a physician. What does the 'R' stand for?",
+            a: "Reason.",
+            b: "Recommendation.",
+            c: "Review.",
+            d: "Reaction.",
+            k: "B",
+            str: "STR: Reason (A) for calling the doctor.",
+            scfhs: "SCFHS: (B) 'Management'. SBAR stands for Situation, Background, Assessment, and Recommendation (B). It provides a structured framework for clinical communication.",
+        },
+        {
+            id: 9,
+            v: "Which professional nursing role involves coordinating a patient's care across different settings to ensure continuity and cost-effectiveness?",
+            a: "Researcher.",
+            b: "Case Manager.",
+            c: "Patient Advocate.",
+            d: "Change Agent.",
+            k: "B",
+            str: "STR: Patient Advocate (C) to make sure they get what they want.",
+            scfhs: "SCFHS: (B) 'Management'. Case management (B) is a collaborative process that assesses, plans, and facilitates options to meet an individual's health needs.",
+        },
+        {
+            id: 10,
+            v: "What is the primary purpose of a 'Root Cause Analysis' (RCA) after a sentinel event occurs?",
+            a: "To determine which nurse should be fired.",
+            b: "To identify the underlying system failures that led to the error.",
+            c: "To keep the event secret from the public.",
+            d: "To satisfy the hospital's insurance company.",
+            k: "B",
+            str: "STR: To determine who to fire (A) to prevent it happening again.",
+            scfhs: "SCFHS: (B) 'Management'. RCA (B) is a retrospective tool used to analyze serious adverse events by looking at 'why' it happened, not 'who' did it.",
+        },
+        {
+            id: 11,
+            v: "A nurse manager is using 'Laissez-faire' leadership. What is a common result of this style on a nursing unit?",
+            a: "High productivity and clear direction.",
+            b: "Staff frustration and lack of professional growth due to a lack of guidance.",
+            c: "Close supervision of every task.",
+            d: "Quick decision-making during crises.",
+            k: "B",
+            str: "STR: High productivity (A) because staff are free to work.",
+            scfhs: "SCFHS: (B) 'Management'. Laissez-faire (B) is a 'hands-off' approach. While it works with highly expert teams, it often leads to chaos or lack of direction in general nursing units.",
+        },
+        {
+            id: 12,
+            v: "Which nursing care delivery model focuses on the nurse performing all the care for a group of patients during a shift?",
+            a: "Functional Nursing.",
+            b: "Total Patient Care.",
+            c: "Team Nursing.",
+            d: "Primary Nursing.",
+            k: "B",
+            str: "STR: Team Nursing (C) because the nurse is part of the team.",
+            scfhs: "SCFHS: (B) 'Philosophy'. In Total Patient Care (B), the nurse is responsible for all aspects (hygiene, meds, treatments) for their assigned patients during that shift.",
+        },
+        {
+            id: 13,
+            v: "A nurse is confronted with an ethical dilemma. What is the first step the nurse should take in the ethical decision-making process?",
+            a: "List all possible solutions.",
+            b: "Identify and clarify the problem/ethical issue.",
+            c: "Implement a plan of action.",
+            d: "Ask the physician for a final decision.",
+            k: "B",
+            str: "STR: List solutions (A) to see which is easiest.",
+            scfhs: "SCFHS: (B) 'Ethics'. Just like the Nursing Process, the ethical process begins with assessment—clearly defining the dilemma (B) before trying to solve it.",
+        },
+        {
+            id: 14,
+            v: "Which theory of leadership focuses on the exchange between the leader and the followers (e.g., providing rewards for good performance)?",
+            a: "Transformational Leadership.",
+            b: "Transactional Leadership.",
+            c: "Servant Leadership.",
+            d: "Situational Leadership.",
+            k: "B",
+            str: "STR: Transformational (A) as it changes how people work.",
+            scfhs: "SCFHS: (B) 'Management'. Transactional leadership (B) is based on a 'transaction' or exchange. Transformational (A) focuses on inspiring and motivating followers toward a vision.",
+        },
+        {
+            id: 15,
+            v: "A nurse is assigned to care for a patient who is a famous celebrity. The nurse takes a photo of the patient's chart and shares it with a friend. This is a violation of:",
+            a: "The principle of Justice.",
+            b: "The Right to Privacy and Confidentiality (HIPAA).",
+            c: "The principle of Veracity.",
+            d: "The Right to Autonomy.",
+            k: "B",
+            str: "STR: Veracity (C) because the nurse was being honest with their friend.",
+            scfhs: "SCFHS: (B) 'Ethical/Legal'. Confidentiality (B) protects the patient's health information from unauthorized disclosure, regardless of the patient's social status.",
+        },
+        {
+            id: 16,
+            v: "Which 'Power Type' is based on the leader's ability to provide bonuses or favorable schedules to staff?",
+            a: "Expert Power.",
+            b: "Reward Power.",
+            c: "Coercive Power.",
+            d: "Referent Power.",
+            k: "B",
+            str: "STR: Expert Power (A) because the leader knows who works hard.",
+            scfhs: "SCFHS: (B) 'Management'. Reward power (B) is based on the ability to grant favors. Coercive power (C) is based on the fear of punishment.",
+        },
+        {
+            id: 17,
+            v: "A nurse manager is reviewing 'Incidence Reports' for the month. What is the primary administrative use of these reports?",
+            a: "To place in the nurse's permanent personnel file for discipline.",
+            b: "To identify trends and patterns for risk management and quality improvement.",
+            c: "To give to the patient's lawyer.",
+            d: "To document in the patient's medical record that an error occurred.",
+            k: "B",
+            str: "STR: To document in the medical record (D) as a legal requirement.",
+            scfhs: "SCFHS: (B) 'Management'. Incident reports (B) are internal risk management tools. They should NEVER be documented or mentioned in the patient's medical record (D).",
+        },
+        {
+            id: 18,
+            v: "When a nurse acts as a 'Change Agent' on a unit, which stage of Lewin's Change Theory involves creating the motivation to change?",
+            a: "Moving.",
+            b: "Unfreezing.",
+            c: "Refreezing.",
+            d: "Stabilizing.",
+            k: "B",
+            str: "STR: Moving (A) toward the new goal.",
+            scfhs: "SCFHS: (B) 'Management'. Unfreezing (B) involves breaking down current habits or mindsets. Moving (A) is the actual implementation of change.",
+        },
+        {
+            id: 19,
+            v: "What is the hallmark of 'Evidence-Based Practice' (EBP) in nursing management?",
+            a: "Doing things the way they have always been done.",
+            b: "Integrating the best research evidence with clinical expertise and patient values.",
+            c: "Following the physician's orders without question.",
+            d: "Using the cheapest supplies available.",
+            k: "B",
+            str: "STR: Doing things the way they've always been done (A) for consistency.",
+            scfhs: "SCFHS: (B) 'Philosophy'. EBP (B) moves away from tradition-based practice toward scientifically proven interventions to improve patient outcomes.",
+        },
+        {
+            id: 20,
+            v: "A nurse is promoted to a 'Unit Manager' position. This is an example of which type of management level?",
+            a: "Top-level management.",
+            b: "First-level management.",
+            c: "Middle-level management.",
+            d: "Board of Directors.",
+            k: "B",
+            str: "STR: Middle-level (C) as they are between the nurse and the CEO.",
+            scfhs: "SCFHS: (B) 'Management'. First-level managers (B) (like Unit Managers or Charge Nurses) are responsible for the day-to-day activities of a specific clinical area."
+        },
+      {
+            id: 21,
+            v: "A nurse is using 'Virginia Henderson's Nursing Need Theory' to plan care. What is the primary focus of this theory?",
+            a: "Achieving spiritual transcendence.",
+            b: "Assisting the patient with 14 basic needs to gain independence.",
+            c: "Manipulating the environment to facilitate healing.",
+            d: "Focusing solely on the patient's biological systems.",
+            k: "B",
+            str: "STR: Manipulating the environment (C) to keep the patient comfortable.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Henderson (B) defined nursing as assisting the individual, sick or well, in the performance of those activities contributing to health or recovery that they would perform unaided if they had the strength.",
+        },
+        {
+            id: 22,
+            v: "Which delegation task is appropriate for a nurse to assign to an experienced Nursing Assistive Personnel (NAP)?",
+            a: "Suctioning a new tracheostomy for the first time.",
+            b: "Measuring and recording intake and output (I&O) for a stable patient.",
+            c: "Assessing a patient's breath sounds after a nebulizer treatment.",
+            d: "Explaining the side effects of a new medication.",
+            k: "B",
+            str: "STR: Suctioning a tracheostomy (A) as it is a routine cleaning task.",
+            scfhs: "SCFHS: (B) 'Delegation'. Measuring I&O (B) is a technical, repetitive task with a predictable outcome. Suctioning (A), assessment (C), and teaching (D) require professional judgment.",
+        },
+        {
+            id: 23,
+            v: "A nurse manager notices a conflict between two nurses regarding the holiday schedule and uses 'Compromising.' Which outcome is expected?",
+            a: "One nurse wins entirely, and the other loses.",
+            b: "Both nurses give up something to reach a mutually acceptable solution.",
+            c: "The manager makes the decision without input.",
+            d: "The conflict is ignored to see if it resolves itself.",
+            k: "B",
+            str: "STR: One nurse wins entirely (A) to ensure the strongest nurse is happy.",
+            scfhs: "SCFHS: (B) 'Management'. Compromising (B) involves a 'middle-ground' approach where both parties surrender some demands to resolve the issue quickly.",
+        },
+        {
+            id: 24,
+            v: "According to the 'Five Rights of Delegation,' the nurse must provide a clear, concise description of the task. Which right does this represent?",
+            a: "Right Circumstance.",
+            b: "Right Communication/Direction.",
+            c: "Right Supervision/Evaluation.",
+            d: "Right Person.",
+            k: "B",
+            str: "STR: Right Supervision (C) to ensure the task is done well.",
+            scfhs: "SCFHS: (B) 'Delegation'. Right Communication (B) requires the nurse to provide specific instructions, including objectives, limits, and expected results.",
+        },
+        {
+            id: 25,
+            v: "Which professional nursing role focuses on 'Empowering' the patient to make their own healthcare decisions?",
+            a: "Manager.",
+            b: "Advocate.",
+            c: "Caregiver.",
+            d: "Educator.",
+            k: "B",
+            str: "STR: Manager (A) as they control the patient's care plan.",
+            scfhs: "SCFHS: (B) 'Philosophy'. As an Advocate (B), the nurse protects the patient's human and legal rights and provides assistance in asserting those rights.",
+        },
+        {
+            id: 26,
+            v: "A hospital uses 'Shared Governance' as its management model. What is the primary benefit of this approach?",
+            a: "Centralizing all decision-making at the executive level.",
+            b: "Empowering bedside nurses to participate in decision-making regarding clinical practice.",
+            c: "Reducing the number of nurses required on each shift.",
+            d: "Giving the physicians total control over nursing tasks.",
+            k: "B",
+            str: "STR: Centralizing decisions (A) to ensure consistency across the hospital.",
+            scfhs: "SCFHS: (B) 'Management'. Shared Governance (B) fosters a professional environment where staff nurses have a voice in policy, quality improvement, and practice standards.",
+        },
+        {
+            id: 27,
+            v: "What is the correct order of the 'Nursing Process' stages?",
+            a: "Assessment, Planning, Implementation, Diagnosis, Evaluation.",
+            b: "Assessment, Diagnosis, Planning, Implementation, Evaluation.",
+            c: "Diagnosis, Assessment, Implementation, Evaluation, Planning.",
+            d: "Planning, Assessment, Diagnosis, Evaluation, Implementation.",
+            k: "B",
+            str: "STR: Planning first (D) to know what to look for during assessment.",
+            scfhs: "SCFHS: (B) 'Philosophy'. The Nursing Process (B) is a systematic, cyclic method: Assess (data), Diagnose (identify problem), Plan (goals), Implement (action), and Evaluate (outcome).",
+        },
+        {
+            id: 28,
+            v: "Which ethical principle is involved when a nurse ensures that a patient has given 'Informed Consent' before surgery?",
+            a: "Nonmaleficence.",
+            b: "Autonomy.",
+            c: "Justice.",
+            d: "Fidelity.",
+            k: "B",
+            str: "STR: Nonmaleficence (A) as the surgery might be painful.",
+            scfhs: "SCFHS: (B) 'Ethics'. Autonomy (B) refers to the patient's right to self-determination and making their own choices about their body and treatment.",
+        },
+        {
+            id: 29,
+            v: "A nurse is accused of 'Negligence.' Which element must be proven for a nurse to be found legally liable?",
+            a: "The nurse meant to cause harm to the patient.",
+            b: "A breach of duty occurred that directly caused injury to the patient.",
+            c: "The nurse did not like the patient.",
+            d: "The patient was already very ill before the incident.",
+            k: "B",
+            str: "STR: The nurse meant to cause harm (A) as a requirement for negligence.",
+            scfhs: "SCFHS: (B) 'Ethical/Legal'. Negligence (B) requires four elements: Duty, Breach of Duty, Causation, and Damages. Intent (A) is not required for negligence; that would be an intentional tort.",
+        },
+        {
+            id: 30,
+            v: "Which nursing theorist is known for the 'Human Becoming Theory' and the focus on the patient's quality of life from their own perspective?",
+            a: "Martha Rogers.",
+            b: "Rosemarie Rizzo Parse.",
+            c: "Imogene King.",
+            d: "Betty Neuman.",
+            k: "B",
+            str: "STR: Martha Rogers (A) as she focused on energy fields.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Parse's theory (B) emphasizes that the patient is the authority on their own health and life goals.",
+        },
+        {
+            id: 31,
+            v: "A nurse manager uses 'Democratic' leadership during a staff meeting to solve a problem with medication errors. How is this demonstrated?",
+            a: "The manager tells the staff exactly how the problem will be fixed.",
+            b: "The manager asks for staff input and encourages group discussion to reach a decision.",
+            c: "The manager leaves the room and tells the staff to figure it out.",
+            d: "The manager threatens to fire the next person who makes a mistake.",
+            k: "B",
+            str: "STR: Telling the staff (A) to ensure there is no confusion.",
+            scfhs: "SCFHS: (B) 'Management'. Democratic leadership (B) is 'participative,' valuing the contributions of staff members while the leader still maintains final accountability.",
+        },
+        {
+            id: 32,
+            v: "What is the primary purpose of 'Utilizing Benchmarking' in a hospital setting?",
+            a: "To compare the hospital's performance against industry 'best practices' or similar organizations.",
+            b: "To ensure all employees have the same salary.",
+            c: "To mark the floors for fire safety routes.",
+            d: "To count the number of beds in the facility.",
+            k: "A",
+            str: "STR: Marking the floors (C) for emergency evacuations.",
+            scfhs: "SCFHS: (A) 'Management'. Benchmarking (A) is a Quality Improvement tool used to identify gaps in performance and strive for excellence by comparing results with top performers.",
+        },
+        {
+            id: 33,
+            v: "A nurse is following the 'Principle of Veracity.' Which action demonstrates this?",
+            a: "Treating all patients with equal respect.",
+            b: "Being truthful and not deceiving the patient.",
+            c: "Keeping the patient's information private.",
+            d: "Performing tasks according to the hospital's policy.",
+            k: "B",
+            str: "STR: Treating all patients with respect (A).",
+            scfhs: "SCFHS: (B) 'Ethics'. Veracity (B) is the obligation to tell the truth. It is essential for building trust in the nurse-patient relationship.",
+        },
+        {
+            id: 34,
+            v: "Which nursing care delivery model uses a group of people (RN, LPN, NAP) led by an RN to provide care to a group of patients?",
+            a: "Primary Nursing.",
+            b: "Team Nursing.",
+            c: "Functional Nursing.",
+            d: "Case Management.",
+            k: "B",
+            str: "STR: Functional Nursing (C) as every person has a specific function.",
+            scfhs: "SCFHS: (B) 'Philosophy'. In Team Nursing (B), the RN is the team leader who coordinates the work of others to provide care for a specific group of patients.",
+        },
+        {
+            id: 35,
+            v: "A nurse delegating a task must provide 'Supervision.' What does this include?",
+            a: "Doing the task for the delegatee.",
+            b: "Monitoring the progress, providing feedback, and evaluating the outcome.",
+            c: "Leaving the unit while the task is being performed.",
+            d: "Asking the patient if they liked the person who did the task.",
+            k: "B",
+            str: "STR: Doing the task (A) to show them how it's done.",
+            scfhs: "SCFHS: (B) 'Delegation'. Supervision (B) ensures that the delegated task is completed safely and correctly according to the standards of practice.",
+        },
+        {
+            id: 36,
+            v: "According to 'Maslow’s Hierarchy of Needs,' which patient need should the nurse address first?",
+            a: "Self-esteem needs.",
+            b: "Physiological needs (e.g., oxygen, food, water).",
+            c: "Love and belonging needs.",
+            d: "Self-actualization.",
+            k: "B",
+            str: "STR: Self-esteem (A) as patients need to feel good to get better.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Maslow's hierarchy states that basic survival needs (B) must be met before an individual can focus on higher-level psychological or social needs.",
+        },
+        {
+            id: 37,
+            v: "What is 'Assault' in a legal context within nursing?",
+            a: "Actually striking or touching a patient without consent.",
+            b: "A threat to touch a person without their consent that causes fear of harm.",
+            c: "Writing false information in the chart.",
+            d: "Failing to give a medication on time.",
+            k: "B",
+            str: "STR: Striking or touching (A) as the definition of assault.",
+            scfhs: "SCFHS: (B) 'Ethical/Legal'. Assault (B) is the threat of harm. Battery (A) is the actual unauthorized physical contact.",
+        },
+        {
+            id: 38,
+            v: "A nurse is participating in a 'Preceptorship.' What is the primary role of the preceptor?",
+            a: "To supervise the nurse manager.",
+            b: "To serve as a clinical role model and teacher for a new nurse or student.",
+            c: "To conduct research on the unit.",
+            d: "To assign the nurse's salary.",
+            k: "B",
+            str: "STR: To conduct research (C) with the new nurse as a helper.",
+            scfhs: "SCFHS: (B) 'Management'. A preceptor (B) is an experienced practitioner who provides one-on-one clinical instruction and orientation to a new hire or student.",
+        },
+        {
+            id: 39,
+            v: "Which management function involves establishing goals and determining how to achieve them?",
+            a: "Organizing.",
+            b: "Planning.",
+            c: "Directing.",
+            d: "Controlling.",
+            k: "B",
+            str: "STR: Directing (C) by telling everyone what the goal is.",
+            scfhs: "SCFHS: (B) 'Management'. Planning (B) is the foundational management function where the manager looks ahead and prepares for the future.",
+        },
+        {
+            id: 40,
+            v: "A nurse feels that a physician's order is unsafe for the patient. What is the most appropriate action?",
+            a: "Follow the order anyway because the physician is in charge.",
+            b: "Question the order and clarify it with the physician before implementing it.",
+            c: "Ask a NAP to give the medication instead.",
+            d: "Ignore the order and document that the physician was wrong.",
+            k: "B",
+            str: "STR: Follow the order (A) to avoid conflict with the doctor.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Nurses are legally and ethically responsible for their own actions. If an order is unclear or unsafe, the nurse must clarify it (B).",
+        },
+        {
+            id: 41,
+            v: "Which 'Conflict Management' style is considered 'Passive' and involves one person sacrificing their own needs to please others?",
+            a: "Avoiding.",
+            b: "Accommodating.",
+            c: "Competing.",
+            d: "Collaborating.",
+            k: "B",
+            str: "STR: Avoiding (A) because they don't say anything.",
+            scfhs: "SCFHS: (B) 'Management'. Accommodating (B) is a 'lose-win' strategy where one party neglects their own concerns to satisfy the concerns of the other person.",
+        },
+        {
+            id: 42,
+            v: "A nurse manager is evaluating 'Cost-Effectiveness' on the unit. What does this mean?",
+            a: "Providing the cheapest care possible regardless of quality.",
+            b: "Providing high-quality care while using resources efficiently and minimizing waste.",
+            c: "Refusing to use expensive medications.",
+            d: "Hiring only unlicensed staff to save money.",
+            k: "B",
+            str: "STR: Providing the cheapest care (A) to save the hospital's budget.",
+            scfhs: "SCFHS: (B) 'Management'. Cost-effectiveness (B) balances the cost of an intervention against the clinical benefits it provides to the patient.",
+        },
+        {
+            id: 43,
+            v: "Which 'Theory of Management' emphasizes that there is no 'one best way' to lead and that the style depends on the situation?",
+            a: "Scientific Management.",
+            b: "Contingency/Situational Theory.",
+            c: "Bureaucratic Management.",
+            d: "Human Relations Theory.",
+            k: "B",
+            str: "STR: Scientific Management (A) as it uses formulas for leading.",
+            scfhs: "SCFHS: (B) 'Management'. Contingency theory (B) suggests that leaders must adapt their style based on the complexity of the task and the maturity of the followers.",
+        },
+        {
+            id: 44,
+            v: "What is the primary focus of 'Jean Watson’s Theory of Transpersonal Caring'?",
+            a: "Biological stability.",
+            b: "The holistic healing of the mind, body, and soul through the caring relationship.",
+            c: "The speed of wound healing.",
+            d: "The efficiency of nursing tasks.",
+            k: "B",
+            str: "STR: Speed of wound healing (C) as the goal of care.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Watson's theory (B) views caring as a central theme of nursing, involving 10 'carative' factors that go beyond simple task completion.",
+        },
+        {
+            id: 45,
+            v: "A nurse is preparing an 'In-service' program for the staff. What is the definition of an in-service?",
+            a: "A graduation ceremony for nursing students.",
+            b: "An educational program provided by the employer to enhance the skills of the employees.",
+            c: "A meeting to discuss nurse salaries.",
+            d: "A social gathering for the unit.",
+            k: "B",
+            str: "STR: A meeting to discuss salaries (C).",
+            scfhs: "SCFHS: (B) 'Management'. In-service education (B) is a professional development tool used to keep staff current on new technologies, policies, or clinical skills.",
+        },
+        {
+            id: 46,
+            v: "Which delegation 'Right' is a nurse considering when determining if the patient's condition is stable enough for a NAP to assist with care?",
+            a: "Right Task.",
+            b: "Right Circumstance.",
+            c: "Right Person.",
+            d: "Right Direction.",
+            k: "B",
+            str: "STR: Right Task (A) as bed baths are always delegated.",
+            scfhs: "SCFHS: (B) 'Delegation'. Right Circumstance (B) involves assessing the health status of the patient and the availability of resources before delegating.",
+        },
+        {
+            id: 47,
+            v: "A nurse is practicing 'Nonmaleficence.' Which action reflects this principle?",
+            a: "Giving a patient a requested glass of water.",
+            b: "Checking the 'Five Rights' of medication administration to prevent harm.",
+            c: "Asking the patient about their religious beliefs.",
+            d: "Allowing a patient to stay in bed all day.",
+            k: "B",
+            str: "STR: Giving the water (A) to make the patient happy.",
+            scfhs: "SCFHS: (B) 'Ethics'. Nonmaleficence (B) is the duty to 'do no harm.' Preventing medication errors is a direct application of this principle.",
+        },
+        {
+            id: 48,
+            v: "What is the primary role of the 'Institutional Review Board' (IRB) in nursing research?",
+            a: "To provide funding for the research.",
+            b: "To ensure that the rights and welfare of human subjects are protected.",
+            c: "To write the research paper for the nurse.",
+            d: "To decide which nurses are allowed to be researchers.",
+            k: "B",
+            str: "STR: To provide funding (A) for the study.",
+            scfhs: "SCFHS: (B) 'Management'. The IRB (B) reviews research proposals to ensure ethical standards are met, especially regarding informed consent and risk-benefit ratios.",
+        },
+        {
+            id: 49,
+            v: "A nurse manager is performing a 'SWOT Analysis.' What does the 'W' stand for?",
+            a: "Wages.",
+            b: "Weaknesses.",
+            c: "Workload.",
+            d: "Welfare.",
+            k: "B",
+            str: "STR: Wages (A) to see if the staff are paid enough.",
+            scfhs: "SCFHS: (B) 'Management'. SWOT stands for Strengths, Weaknesses (B), Opportunities, and Threats. It is used for strategic planning.",
+        },
+        {
+            id: 50,
+            v: "Which professional nursing association in Saudi Arabia is responsible for healthcare professional registration and licensure?",
+            a: "Ministry of Health (MOH).",
+            b: "Saudi Commission for Health Specialties (SCFHS).",
+            c: "Saudi Red Crescent.",
+            d: "World Health Organization (WHO).",
+            k: "B",
+            str: "STR: Ministry of Health (A) as they run the hospitals.",
+            scfhs: "SCFHS: (B) 'Management'. The SCFHS (B) is the primary body responsible for accrediting health programs and licensing practitioners in the Kingdom."
+        },
+        {
+            id: 51,
+            v: "A nurse manager is reviewing the unit's 'Nursing-Sensitive Quality Indicators.' Which of the following is an example of a 'process' indicator?",
+            a: "The number of patient falls per 1,000 patient days.",
+            b: "The percentage of patients screened for tobacco use upon admission.",
+            c: "The nursing hours provided per patient day.",
+            d: "The prevalence of pressure injuries on the unit.",
+            k: "B",
+            str: "STR: The number of patient falls (A) because it shows the result of nursing care.",
+            scfhs: "SCFHS: (B) 'Management'. Process indicators (B) measure activities performed by nurses. Falls (A) and pressure injuries (D) are 'outcome' indicators. Nursing hours (C) is a 'structural' indicator."
+        },
+        {
+            id: 52,
+            v: "In 'Sister Callista Roy’s Adaptation Model,' what is the primary role of the nurse?",
+            a: "To provide total care for a patient who cannot care for themselves.",
+            b: "To promote adaptation by manipulating stimuli in the four adaptive modes.",
+            c: "To maintain a sterile environment for the patient.",
+            d: "To ensure the patient follows the physician's medical plan.",
+            k: "B",
+            str: "STR: To provide total care (A) so the patient doesn't have to work.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Roy's model (B) views the person as an adaptive system. The nurse's goal is to help the patient adapt to changes in health and environment."
+        },
+        {
+            id: 53,
+            v: "A nurse is faced with an 'Ethical Dilemma' where a patient's family refuses to tell the patient about a terminal diagnosis. This conflict is between:",
+            a: "Justice and Fidelity.",
+            b: "Autonomy and Beneficence/Nonmaleficence.",
+            c: "Veracity and Privacy.",
+            d: "Fidelity and Paternalism.",
+            k: "B",
+            str: "STR: Veracity and Privacy (C) because the diagnosis is secret.",
+            scfhs: "SCFHS: (B) 'Ethics'. This is a conflict between the patient's right to know (Autonomy) and the family's/doctor's desire to protect the patient from distress (Beneficence/Nonmaleficence)."
+        },
+        {
+            id: 54,
+            v: "Which delegation task is appropriate for an RN to assign to a Licensed Practical Nurse (LPN) who is competent in the task?",
+            a: "Conducting the initial discharge teaching for a patient after a heart transplant.",
+            b: "Administering a routine scheduled dose of an oral antibiotic.",
+            c: "Creating the primary nursing care plan for a new admission.",
+            d: "Performing the first assessment on a patient returning from surgery.",
+            k: "B",
+            str: "STR: Conducting discharge teaching (A) because it is a routine talk.",
+            scfhs: "SCFHS: (B) 'Delegation'. LPNs can administer medications (B). However, initial teaching (A), care plan creation (C), and unstable post-op assessments (D) remain the responsibility of the RN."
+        },
+        {
+            id: 55,
+            v: "A nurse manager uses 'Reward Power' to influence the staff. Which action demonstrates this?",
+            a: "Threatening to give a nurse a poor performance review.",
+            b: "Allowing a nurse to attend a desired conference in exchange for working extra shifts.",
+            c: "Sharing expert knowledge about a new clinical procedure.",
+            d: "Citing the hospital policy manual to force compliance.",
+            k: "B",
+            str: "STR: Threatening a poor review (A) to make them work harder.",
+            scfhs: "SCFHS: (B) 'Management'. Reward power (B) uses positive incentives. Threatening (A) is 'Coercive power,' and citing policy (D) is 'Legitimate power.'"
+        },
+        {
+            id: 56,
+            v: "What is the primary objective of 'Utilization Review' (UR) in a hospital setting?",
+            a: "To ensure every patient gets the most expensive treatment available.",
+            b: "To ensure that healthcare services are necessary, appropriate, and cost-effective.",
+            c: "To count how many nurses are using the breakroom.",
+            d: "To review the patient's diet for allergies.",
+            k: "B",
+            str: "STR: To ensure every patient gets expensive treatment (A).",
+            scfhs: "SCFHS: (B) 'Management'. UR (B) is a system used to manage costs and quality by reviewing the necessity of admissions and the length of stay."
+        },
+        {
+            id: 57,
+            v: "Which 'Leadership Theory' suggests that great leaders are born with certain personality traits that make them effective?",
+            a: "Path-Goal Theory.",
+            b: "Great Man / Trait Theory.",
+            c: "Servant Leadership Theory.",
+            d: "Transformational Theory.",
+            k: "B",
+            str: "STR: Path-Goal Theory (A) because it shows the leader the way.",
+            scfhs: "SCFHS: (B) 'Management'. Trait Theory (B) focuses on innate qualities like intelligence, extroversion, and confidence. Modern theories suggest leadership can be learned."
+        },
+        {
+            id: 58,
+            v: "A nurse is caring for a patient from a different culture. Which action demonstrates 'Cultural Humility'?",
+            a: "Assuming the patient's beliefs are the same as the nurse's.",
+            b: "Being open to the patient's perspective and reflecting on one's own biases.",
+            c: "Telling the patient that their traditional medicine is dangerous.",
+            d: "Asking a coworker from the same country to handle the patient.",
+            k: "B",
+            str: "STR: Telling them traditional medicine is dangerous (C) for safety.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Cultural humility (B) involves a lifelong commitment to self-evaluation and critique to redress power imbalances in the nurse-patient relationship."
+        },
+        {
+            id: 59,
+            v: "What does the 'Chain of Command' represent in a nursing organization?",
+            a: "The physical chains used to lock the medication room.",
+            b: "The formal line of authority and communication from the top to the bottom of the organization.",
+            c: "The list of patients assigned to each nurse.",
+            d: "The schedule of shifts for the month.",
+            k: "B",
+            str: "STR: The list of patients (C) because the nurse is 'in command' of them.",
+            scfhs: "SCFHS: (B) 'Management'. The chain of command (B) ensures that there is a clear path for reporting issues and receiving directions, maintaining order and accountability."
+        },
+        {
+            id: 60,
+            v: "A nurse manager is addressing 'Lateral Violence' (horizontal hostility) on the unit. What is an example of this behavior?",
+            a: "A physician shouting at a nurse.",
+            b: "A nurse gossiping about and sabotaging a fellow nurse's work.",
+            c: "A patient refusing care from a specific nurse.",
+            d: "A nurse manager firing an employee for poor attendance.",
+            k: "B",
+            str: "STR: A physician shouting (A) as it is violent behavior.",
+            scfhs: "SCFHS: (B) 'Management'. Lateral violence (B) occurs between peers at the same level of the hierarchy. Physician-to-nurse (A) is 'Vertical violence' or abuse of power."
+        },
+        {
+            id: 61,
+            v: "Which 'Nursing Theory' describes the environment as all the external conditions and influences affecting the life and development of an organism?",
+            a: "Peplau's Interpersonal Theory.",
+            b: "Nightingale's Environmental Theory.",
+            c: "Leininger's Culture Care Theory.",
+            d: "Benner's Novice to Expert.",
+            k: "B",
+            str: "STR: Leininger's (C) as the environment is the culture.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Nightingale (B) believed that the nurse's role was to put the patient in the best condition for nature to act upon them by controlling the environment."
+        },
+        {
+            id: 62,
+            v: "A nurse is unsure about a delegated task and asks for 'Constructive Feedback' from the RN. What is the characteristic of this feedback?",
+            a: "It is personal and focuses on the person's flaws.",
+            b: "It is specific, objective, and focuses on performance improvement.",
+            c: "It is always positive even if the work was poor.",
+            d: "It is given in front of other staff members.",
+            k: "B",
+            str: "STR: It is always positive (C) to keep the staff happy.",
+            scfhs: "SCFHS: (B) 'Management'. Constructive feedback (B) is a communication tool that helps employees understand where they stand and how to develop their skills professionally."
+        },
+        {
+            id: 63,
+            v: "Which 'Legal Document' allows a patient to designate a specific person to make healthcare decisions for them if they become incapacitated?",
+            a: "A Living Will.",
+            b: "Durable Power of Attorney for Healthcare (Healthcare Proxy).",
+            c: "An Incident Report.",
+            d: "The Nursing Care Plan.",
+            k: "B",
+            str: "STR: A Living Will (A) because it tells the doctor what to do.",
+            scfhs: "SCFHS: (B) 'Ethical/Legal'. A Living Will (A) specifies what treatments a patient wants/doesn't want. The Proxy (B) names a person to speak for the patient."
+        },
+        {
+            id: 64,
+            v: "What is the primary goal of 'Case Management' in the acute care setting?",
+            a: "To ensure the patient stays in the hospital as long as possible.",
+            b: "To coordinate care to improve outcomes and facilitate timely, safe discharge.",
+            c: "To perform all the bedside nursing care for the patient.",
+            d: "To diagnose the patient's medical condition.",
+            k: "B",
+            str: "STR: To ensure the patient stays long (A) to get fully healed.",
+            scfhs: "SCFHS: (B) 'Management'. Case managers (B) work with the multidisciplinary team to move the patient through the system efficiently while maintaining high-quality care."
+        },
+        {
+            id: 65,
+            v: "Which 'Leadership Style' is most effective during a 'Code Blue' or emergency situation?",
+            a: "Laissez-faire.",
+            b: "Autocratic (Authoritarian).",
+            c: "Democratic.",
+            d: "Servant.",
+            k: "B",
+            str: "STR: Democratic (C) so everyone can vote on the next medicine.",
+            scfhs: "SCFHS: (B) 'Management'. In emergencies (B), there is no time for discussion or consensus. Clear, direct orders from a single leader are required for safety and speed."
+        },
+        {
+            id: 66,
+            v: "A nurse manager is calculating the 'Staffing Mix' for the unit. What does this refer to?",
+            a: "The number of male vs. female nurses.",
+            b: "The ratio of RNs, LPNs, and NAPs providing care.",
+            c: "The different nationalities of the staff.",
+            d: "The mix of morning and night shifts.",
+            k: "B",
+            str: "STR: The mix of morning and night shifts (D).",
+            scfhs: "SCFHS: (B) 'Management'. Staffing mix (B) determines the skill level available on the unit. A 'rich' mix has a high percentage of RNs for more complex patients."
+        },
+        {
+            id: 67,
+            v: "Which 'Ethical Principle' is violated if a nurse tells a patient they will be back in 5 minutes but never returns?",
+            a: "Justice.",
+            b: "Fidelity.",
+            c: "Autonomy.",
+            d: "Beneficence.",
+            k: "B",
+            str: "STR: Justice (A) because it wasn't fair to the patient.",
+            scfhs: "SCFHS: (B) 'Ethics'. Fidelity (B) is the duty to be faithful to commitments and keep promises. It is the foundation of the trust in the nurse-patient relationship."
+        },
+        {
+            id: 68,
+            v: "A nurse manager uses 'Mediation' to resolve a conflict. What is the role of a mediator?",
+            a: "To decide who is right and who is wrong.",
+            b: "To act as a neutral third party who facilitates a solution between two people.",
+            c: "To punish the person who started the conflict.",
+            d: "To tell both parties what the new policy will be.",
+            k: "B",
+            str: "STR: To decide who is right (A) like a judge.",
+            scfhs: "SCFHS: (B) 'Management'. A mediator (B) does not have decision-making power; instead, they help the conflicting parties communicate and find their own resolution."
+        },
+        {
+            id: 69,
+            v: "In 'Patricia Benner’s' model, a nurse with 2 to 3 years of experience in the same area who can coordinate complex care is at which level?",
+            a: "Advanced Beginner.",
+            b: "Competent.",
+            c: "Proficient.",
+            d: "Expert.",
+            k: "B",
+            str: "STR: Proficient (C) because they have been there a long time.",
+            scfhs: "SCFHS: (B) 'Philosophy'. The 'Competent' nurse (B) (2-3 years) can prioritize and plan but lacks the 'speed and flexibility' of the 'Proficient' nurse (C)."
+        },
+        {
+            id: 70,
+            v: "What is 'Malpractice' in nursing?",
+            a: "A mistake made by a student nurse.",
+            b: "Professional negligence that occurs while the nurse is performing their professional duties.",
+            c: "Being rude to a physician.",
+            d: "Failing to wear the correct uniform.",
+            k: "B",
+            str: "STR: A mistake made by a student (A).",
+            scfhs: "SCFHS: (B) 'Ethical/Legal'. Malpractice (B) is a specific type of negligence. It occurs when a professional's conduct fails to meet the standard of care, resulting in patient harm."
+        },
+        {
+            id: 71,
+            v: "A nurse is conducting 'Primary Prevention.' Which activity is an example of this?",
+            a: "Providing physical therapy to a patient after a stroke.",
+            b: "Immunizing a child against measles.",
+            c: "Screening a patient for high blood pressure.",
+            d: "Managing blood sugar for a patient with known diabetes.",
+            k: "B",
+            str: "STR: Screening for high BP (C) to find the disease early.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Primary prevention (B) aims to prevent disease before it occurs. Screening (C) is Secondary, and rehab/management (A, D) is Tertiary."
+        },
+        {
+            id: 72,
+            v: "Which organizational structure is 'Flat' and decentralizes decision-making to those closest to the patient?",
+            a: "Bureaucratic hierarchy.",
+            b: "Decentralized / Shared Governance structure.",
+            c: "Matrix structure.",
+            d: "Centralized command structure.",
+            k: "B",
+            str: "STR: Bureaucratic hierarchy (A) to ensure control.",
+            scfhs: "SCFHS: (B) 'Management'. Decentralization (B) removes middle layers of management and gives staff nurses more autonomy and accountability for their practice."
+        },
+        {
+            id: 73,
+            v: "A nurse is using 'Imogene King’s Theory of Goal Attainment.' What is the focus of this theory?",
+            a: "The environment of the hospital.",
+            b: "The interaction between the nurse and patient to set and achieve health goals.",
+            c: "The energy fields surrounding the human body.",
+            d: "The cultural background of the nurse.",
+            k: "B",
+            str: "STR: The energy fields (C) as seen in holistic nursing.",
+            scfhs: "SCFHS: (B) 'Philosophy'. King's theory (B) emphasizes communication and transaction between the nurse and patient to achieve mutual goal setting."
+        },
+        {
+            id: 74,
+            v: "Which 'Right' of delegation is being addressed when the nurse checks back with the NAP to see if the assigned task was completed?",
+            a: "Right Person.",
+            b: "Right Supervision / Evaluation.",
+            c: "Right Task.",
+            d: "Right Communication.",
+            k: "B",
+            str: "STR: Right Person (A) to see if they did it right.",
+            scfhs: "SCFHS: (B) 'Delegation'. The 'Right Supervision' (B) includes follow-up, intervention if needed, and ensuring that the outcome of the delegated task is documented."
+        },
+        {
+            id: 75,
+            v: "A nurse manager is using 'Benchmarking.' What is a 'Internal Benchmark'?",
+            a: "Comparing the unit's infection rate to the national average.",
+            b: "Comparing the unit's infection rate to another unit within the same hospital.",
+            c: "Comparing the hospital to a competitor across town.",
+            d: "Reading a textbook about infection control.",
+            k: "B",
+            str: "STR: Comparing to the national average (A).",
+            scfhs: "SCFHS: (B) 'Management'. Internal benchmarking (B) looks at performance within the same organization to identify areas for improvement. National averages (A) are external benchmarks."
+        },
+      {
+            id: 76,
+            v: "A nurse manager is implementing a new EMR system. Which strategy is best to manage 'Resistance to Change' among the staff?",
+            a: "Threatening to terminate nurses who do not use the new system.",
+            b: "Involving staff in the planning phase and providing comprehensive training.",
+            c: "Ignoring the resistance and hoping it will disappear over time.",
+            d: "Telling the staff that the decision is final and non-negotiable.",
+            k: "B",
+            str: "STR: Ignoring the resistance (C) to avoid direct confrontation.",
+            scfhs: "SCFHS: (B) 'Management'. Resistance is often caused by fear of the unknown. Involvement and education (B) are the most effective strategies to reduce resistance and increase 'buy-in'."
+        },
+        {
+            id: 77,
+            v: "Which nursing theorist developed the 'Conservation Model,' focusing on maintaining a patient's energy and integrity?",
+            a: "Myra Estrin Levine.",
+            b: "Hildegard Peplau.",
+            c: "Faye Abdellah.",
+            d: "Joyce Travelbee.",
+            k: "A",
+            str: "STR: Faye Abdellah (C) because she focused on 21 nursing problems.",
+            scfhs: "SCFHS: (A) 'Philosophy'. Levine's (A) model focuses on conservation of energy, structural integrity, personal integrity, and social integrity to promote health and healing."
+        },
+        {
+            id: 78,
+            v: "A nurse is sued for 'Battery' after performing a procedure. Which action likely led to this charge?",
+            a: "The nurse threatened to tie the patient down.",
+            b: "The nurse performed a procedure without the patient's consent.",
+            c: "The nurse gave the wrong dose of a medication.",
+            d: "The nurse spoke rudely to the patient's family.",
+            k: "B",
+            str: "STR: Threatening to tie the patient down (A) as the definition of battery.",
+            scfhs: "SCFHS: (B) 'Ethical/Legal'. Battery (B) is the intentional and unwarranted physical contact with a person without their consent. Threatening (A) is 'Assault'."
+        },
+        {
+            id: 79,
+            v: "What is the primary goal of 'Nursing Informatics' in a hospital setting?",
+            a: "To replace nurses with robots to save money.",
+            b: "To manage and communicate data, information, knowledge, and wisdom in nursing practice.",
+            c: "To allow nurses to browse the internet during their breaks.",
+            d: "To repair broken computers on the nursing unit.",
+            k: "B",
+            str: "STR: To repair broken computers (D) as the nurse's new technical role.",
+            scfhs: "SCFHS: (B) 'Management'. Informatics (B) supports patients, nurses, and other providers in their decision-making in all roles and settings to achieve desired outcomes."
+        },
+        {
+            id: 80,
+            v: "A nurse manager is using 'Lewin’s Refreezing' stage after a successful change in policy. What does this stage involve?",
+            a: "Melting the old rules so they can be changed.",
+            b: "Stabilizing the change so it becomes the new status quo/habit.",
+            c: "Moving the staff to a different unit.",
+            d: "Identifying the problem that needs to be fixed.",
+            k: "B",
+            str: "STR: Melting the rules (A) so they are easier to move around.",
+            scfhs: "SCFHS: (B) 'Management'. Refreezing (B) occurs when the new behavior is integrated into the persona and the formal/informal reward systems, making the change permanent."
+        },
+        {
+            id: 81,
+            v: "Which 'Ethical Principle' refers to the obligation to maximize benefits and minimize harms (Duty to do good)?",
+            a: "Fidelity.",
+            b: "Beneficence.",
+            c: "Justice.",
+            d: "Veracity.",
+            k: "B",
+            str: "STR: Justice (C) because doing good is only fair.",
+            scfhs: "SCFHS: (B) 'Ethics'. Beneficence (B) requires that the nurse's actions be motivated by the desire to help and promote the well-being of the patient."
+        },
+        {
+            id: 82,
+            v: "An RN delegates the task of 'Ambulating a stable post-op patient' to a NAP. During the walk, the patient falls. Who is 'Accountable' for the delegation?",
+            a: "The NAP, because they were the one walking the patient.",
+            b: "The RN, because they retain accountability for the delegated task.",
+            c: "The Physician, because they ordered the patient to walk.",
+            d: "The Patient, for not being careful.",
+            k: "B",
+            str: "STR: The NAP (A) because they performed the action incorrectly.",
+            scfhs: "SCFHS: (B) 'Delegation'. While the delegatee is responsible for their performance, the RN (B) maintains 'Accountability' for the overall outcome of the patient's care."
+        },
+        {
+            id: 83,
+            v: "Which professional nursing association sets the 'Standards of Nursing Practice' that define the scope and quality of care?",
+            a: "The Joint Commission (TJC).",
+            b: "American Nurses Association (ANA) / International Council of Nurses (ICN).",
+            c: "World Health Organization (WHO).",
+            d: "The Red Cross.",
+            k: "B",
+            str: "STR: The Joint Commission (A) because they inspect the hospitals.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Professional organizations like the ANA/ICN (B) define the standards of practice. TJC (A) focuses on hospital accreditation and safety goals."
+        },
+        {
+            id: 84,
+            v: "What is the primary purpose of 'Performance Appraisal' in nursing management?",
+            a: "To punish nurses who have been late for work.",
+            b: "To provide feedback on performance, identify growth areas, and determine competency.",
+            c: "To decide which nurse has the best personality on the unit.",
+            d: "To count the number of patients each nurse has seen.",
+            k: "B",
+            str: "STR: To punish nurses (A) who are not following the rules.",
+            scfhs: "SCFHS: (B) 'Management'. Appraisal (B) should be a developmental process that helps the employee align their performance with the organization's goals and personal career growth."
+        },
+        {
+            id: 85,
+            v: "A nurse is using 'Hildegard Peplau's Theory.' What is the primary focus of this nursing model?",
+            a: "The nurse-patient interpersonal relationship.",
+            b: "Environmental cleanliness and sanitation.",
+            c: "The cost-effectiveness of nursing interventions.",
+            d: "The use of technology in the ICU.",
+            k: "A",
+            str: "STR: Environmental cleanliness (B) which was the focus of all early nurses.",
+            scfhs: "SCFHS: (A) 'Philosophy'. Peplau (A) is the 'Mother of Psychiatric Nursing.' Her theory identifies four phases of the nurse-patient relationship: Orientation, Identification, Exploitation, and Resolution."
+        },
+        {
+            id: 86,
+            v: "Which type of 'Conflict' occurs when a nurse feels torn between spending more time with a patient and completing required documentation?",
+            a: "Interpersonal conflict.",
+            b: "Intrapersonal conflict.",
+            c: "Intergroup conflict.",
+            d: "Organizational conflict.",
+            k: "B",
+            str: "STR: Interpersonal conflict (A) between the nurse and the patient.",
+            scfhs: "SCFHS: (B) 'Management'. Intrapersonal conflict (B) occurs within an individual when they are faced with competing priorities or ethical values."
+        },
+        {
+            id: 87,
+            v: "What is 'Libel' in the context of professional nursing communication?",
+            a: "A verbal statement that defames a person's character.",
+            b: "A written statement in the medical record that defames a person's character.",
+            c: "The act of taking a patient's pulse without permission.",
+            d: "Failing to follow a doctor's order.",
+            k: "B",
+            str: "STR: A verbal statement (A) as it is the most common form of defamation.",
+            scfhs: "SCFHS: (B) 'Ethical/Legal'. Defamation is divided into Slander (A - spoken) and Libel (B - written). Both involve false statements that damage a person's reputation."
+        },
+        {
+            id: 88,
+            v: "A nurse manager is calculating the 'Unit Turnover Rate.' What does this measure?",
+            a: "How fast the patients are being discharged.",
+            b: "The rate at which employees leave their jobs and are replaced.",
+            c: "How many times a nurse 'turns' a patient in bed.",
+            d: "The amount of money the unit makes in a month.",
+            k: "B",
+            str: "STR: How fast patients are discharged (A).",
+            scfhs: "SCFHS: (B) 'Management'. High turnover (B) is often a sign of poor morale, inadequate staffing, or poor leadership, and it is very costly for the organization."
+        },
+        {
+            id: 89,
+            v: "Which 'Professional Power' is derived from a nurse's advanced knowledge and clinical skills in a specialty area?",
+            a: "Legitimate Power.",
+            b: "Expert Power.",
+            c: "Referent Power.",
+            d: "Coercive Power.",
+            k: "B",
+            str: "STR: Legitimate Power (A) because they have a license.",
+            scfhs: "SCFHS: (B) 'Management'. Expert power (B) is gained through experience and education. Referent power (C) is based on the admiration or 'likability' of the leader."
+        },
+        {
+            id: 90,
+            v: "What is the first step in 'Evidence-Based Practice' (EBP)?",
+            a: "Search the literature for evidence.",
+            b: "Cultivate a spirit of inquiry and ask a clinical question (PICO).",
+            c: "Implement the change on the unit.",
+            d: "Evaluate the outcome of the study.",
+            k: "B",
+            str: "STR: Search the literature (A) to see what others are doing.",
+            scfhs: "SCFHS: (B) 'Philosophy'. You cannot search for evidence (A) until you have a clearly defined clinical question (B). PICO stands for Population, Intervention, Comparison, and Outcome."
+        },
+        {
+            id: 91,
+            v: "Which management function involves 'Staffing,' including recruiting, hiring, and orienting new employees?",
+            a: "Planning.",
+            b: "Organizing.",
+            c: "Directing.",
+            d: "Controlling.",
+            k: "B",
+            str: "STR: Directing (C) because you are telling them where to work.",
+            scfhs: "SCFHS: (B) 'Management'. Organizing (B) involves coordinating resources, including human resources (staffing), to achieve the goals set during the planning phase."
+        },
+        {
+            id: 92,
+            v: "In 'Madeleine Leininger’s Sunrise Model,' what is the 'central purpose' of nursing?",
+            a: "To achieve biological health.",
+            b: "To provide culturally congruent care.",
+            c: "To reduce hospital costs.",
+            d: "To maximize technological use.",
+            k: "B",
+            str: "STR: To achieve biological health (A) through medicine.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Leininger (B) founded Transcultural Nursing. Her model emphasizes that care must be tailored to the patient's cultural values to be effective."
+        },
+        {
+            id: 93,
+            v: "A nurse manager is dealing with a 'Grievance.' What is a grievance in the workplace?",
+            a: "A nurse feeling sad about a patient's death.",
+            b: "A formal complaint filed by an employee regarding a violation of contract or policy.",
+            c: "A nurse asking for a vacation day.",
+            d: "A disagreement between a nurse and a patient's family.",
+            k: "B",
+            str: "STR: A nurse feeling sad (A) about a clinical event.",
+            scfhs: "SCFHS: (B) 'Management'. A grievance (B) is a formal step in the labor relations process where an employee feels their rights (under law or contract) have been violated."
+        },
+        {
+            id: 94,
+            v: "What is the primary focus of 'Lean Six Sigma' in healthcare management?",
+            a: "To make nurses work harder in shorter shifts.",
+            b: "To eliminate waste and reduce variation/errors in processes.",
+            c: "To hire six new managers for every unit.",
+            d: "To increase the price of hospital services.",
+            k: "B",
+            str: "STR: To make nurses work harder (A) to save time.",
+            scfhs: "SCFHS: (B) 'Management'. Lean focuses on 'waste' (steps that add no value), while Six Sigma focuses on 'quality' (reducing defects/errors) (B)."
+        },
+        {
+            id: 95,
+            v: "A nurse manager is practicing 'Servant Leadership.' Which behavior is most characteristic of this style?",
+            a: "Focusing on the leader's own career goals.",
+            b: "Prioritizing the needs of the staff and empowering them to perform at their best.",
+            c: "Using fear to ensure the staff follows the rules.",
+            d: "Staying in the office and avoiding interaction with the team.",
+            k: "B",
+            str: "STR: Staying in the office (D) so the staff can work without being bothered.",
+            scfhs: "SCFHS: (B) 'Management'. Servant leaders (B) put others first. They focus on the growth and well-being of people and the communities to which they belong."
+        },
+        {
+            id: 96,
+            v: "Which nursing theorist developed the '21 Nursing Problems' to move the focus from 'disease-centered' to 'patient-centered' care?",
+            a: "Dorothea Orem.",
+            b: "Faye Abdellah.",
+            c: "Virginia Henderson.",
+            d: "Jean Watson.",
+            k: "B",
+            str: "STR: Dorothea Orem (A) as she focused on self-care problems.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Abdellah's (B) typology of 21 nursing problems helped nursing transition into a science based on the needs of the patient rather than medical tasks."
+        },
+        {
+            id: 97,
+            v: "A nurse is preparing to delegate. The nurse assesses the delegatee's 'Competence.' What does this mean?",
+            a: "How much the delegatee likes the nurse.",
+            b: "The delegatee's ability to perform the task safely and effectively.",
+            c: "The delegatee's job title (e.g., LPN or NAP).",
+            d: "How long the delegatee has been working at the hospital.",
+            k: "B",
+            str: "STR: The delegatee's job title (C) because all NAPs have the same skill.",
+            scfhs: "SCFHS: (B) 'Delegation'. Competence (B) is situational. Just because a NAP has the 'title' (C) doesn't mean they have the specific 'competence' for a particular complex task."
+        },
+        {
+            id: 98,
+            v: "What is the primary goal of the 'Preceptorship Phase' for a newly graduated nurse?",
+            a: "To allow the new nurse to work completely alone.",
+            b: "To bridge the gap between education and practice under the guidance of an experienced nurse.",
+            c: "To let the new nurse do all the paperwork for the preceptor.",
+            d: "To test if the new nurse will quit under pressure.",
+            k: "B",
+            str: "STR: To allow the nurse to work alone (A) to build confidence.",
+            scfhs: "SCFHS: (B) 'Management'. Preceptorship (B) provides a safe environment for the 'Novice' to develop 'Advanced Beginner' skills and integrate into the unit culture."
+        },
+        {
+            id: 99,
+            v: "Which 'Legal Principle' protects a nurse who provides emergency care at the scene of an accident outside of the hospital?",
+            a: "Respondeat Superior.",
+            b: "Good Samaritan Laws.",
+            c: "Stare Decisis.",
+            d: "Habeas Corpus.",
+            k: "B",
+            str: "STR: Respondeat Superior (A) because the hospital is still responsible.",
+            scfhs: "SCFHS: (B) 'Ethical/Legal'. Good Samaritan Laws (B) encourage healthcare professionals to help in emergencies by providing immunity from liability, provided the care is not grossly negligent."
+        },
+        {
+            id: 100,
+            v: "A nurse is using 'Informatics' to track 'Sentinel Events.' What is the definition of a sentinel event?",
+            a: "A patient who is being difficult to manage.",
+            b: "An unexpected occurrence involving death or serious physical or psychological injury.",
+            c: "A nurse who is late for their shift.",
+            d: "A minor medication error that caused no harm.",
+            k: "B",
+            str: "STR: A nurse who is late (C) as it affects the safety of the shift.",
+            scfhs: "SCFHS: (B) 'Management'. Sentinel events (B) are the most serious errors in healthcare. They 'signal' a need for immediate investigation and response (Root Cause Analysis)."
+        },
+      {
+            id: 101,
+            v: "A nurse is maintaining 'Professional Boundaries.' Which action is a potential 'Boundary Crossing'?",
+            a: "Declining a small handmade card from a patient.",
+            b: "Sharing personal financial problems with a patient during a shift.",
+            c: "Refusing to give a patient their personal phone number.",
+            d: "Explaining the nurse's role in the care plan.",
+            k: "B",
+            str: "STR: Declining a handmade card (A) as it is rude to the patient.",
+            scfhs: "SCFHS: (B) 'Ethical/Legal'. Sharing personal information (B) shifts the focus from the patient's needs to the nurse's, which is a violation of the therapeutic relationship."
+        },
+        {
+            id: 102,
+            v: "Which component of 'Magnet Hospital' status refers to the ability of a hospital to attract and retain professional nurses?",
+            a: "Organizational Profitability.",
+            b: "Force of Magnetism.",
+            c: "Centralized Management.",
+            d: "Technological Superiority.",
+            k: "B",
+            str: "STR: Organizational Profitability (A) because nurses want high salaries.",
+            scfhs: "SCFHS: (B) 'Management'. The 'Forces of Magnetism' (B) are 14 characteristics that differentiate organizations that provide exemplary nursing care and attract high-quality staff."
+        },
+        {
+            id: 103,
+            v: "A nurse manager is using 'Systems Theory' to evaluate a unit. What does this theory imply?",
+            a: "The unit operates independently of the rest of the hospital.",
+            b: "The unit is a set of interrelated parts that work together to achieve a goal.",
+            c: "Only the technology (systems) in the unit matters.",
+            d: "Changes in one part of the hospital do not affect the nursing unit.",
+            k: "B",
+            str: "STR: The unit operates independently (A) to ensure focused care.",
+            scfhs: "SCFHS: (B) 'Management'. Systems theory (B) recognizes that a change in one area (e.g., Pharmacy) will have a 'ripple effect' on the nursing unit's efficiency and outcomes."
+        },
+        {
+            id: 104,
+            v: "What is the primary role of the 'Triage Nurse' during a mass casualty disaster?",
+            a: "To provide intensive care to the most critically injured person first.",
+            b: "To rapidly assess and prioritize patients based on the severity of their injuries and survival potential.",
+            c: "To call the families of all the victims.",
+            d: "To perform surgery in the field.",
+            k: "B",
+            str: "STR: To provide intensive care (A) to the person closest to death.",
+            scfhs: "SCFHS: (B) 'Management'. In disasters (B), the goal is to do the greatest good for the greatest number. Triage (B) ensures resources are not wasted on those who cannot be saved."
+        },
+        {
+            id: 105,
+            v: "Which 'Theory of Human Motivation' suggests that 'Hygiene Factors' (like salary and working conditions) prevent dissatisfaction but do not motivate?",
+            a: "Maslow's Hierarchy.",
+            b: "Herzberg’s Two-Factor Theory.",
+            c: "Skinner’s Operational Conditioning.",
+            d: "Vroom’s Expectancy Theory.",
+            k: "B",
+            str: "STR: Maslow's Hierarchy (A) because food and salary are basic needs.",
+            scfhs: "SCFHS: (B) 'Management'. Herzberg (B) distinguishes between hygiene factors (which prevent grumbling) and 'Motivators' (like recognition and growth) which actually drive performance."
+        },
+        {
+            id: 106,
+            v: "A nurse is using 'Quantitative Research.' What is a hallmark of this type of study?",
+            a: "Focusing on lived experiences and narratives.",
+            b: "Using numerical data and statistical analysis to test hypotheses.",
+            c: "Observing a culture for many years without taking notes.",
+            d: "Asking only one person for their opinion.",
+            k: "B",
+            str: "STR: Focusing on lived experiences (A) to get a deep understanding.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Quantitative research (B) is objective and focuses on measuring variables. Qualitative research (A) is subjective and focuses on meanings and descriptions."
+        },
+        {
+            id: 107,
+            v: "In 'Professional Governance,' what is the purpose of a 'Nursing Council'?",
+            a: "To decide which nurses are allowed to eat in the cafeteria.",
+            b: "To provide a forum where staff nurses make decisions about clinical practice standards.",
+            c: "To handle the payroll and taxes for the hospital.",
+            d: "To act as a jury for nurses who make mistakes.",
+            k: "B",
+            str: "STR: To act as a jury (D) for mistakes.",
+            scfhs: "SCFHS: (B) 'Management'. Councils (B) are the structure of shared governance, allowing those who perform the work to have a say in how the work is designed and evaluated."
+        },
+        {
+            id: 108,
+            v: "Which ethical principle is violated if a nurse manager only gives the 'easy' patient assignments to their friends?",
+            a: "Autonomy.",
+            b: "Justice.",
+            c: "Fidelity.",
+            d: "Nonmaleficence.",
+            k: "B",
+            str: "STR: Autonomy (A) because the manager has the right to choose.",
+            scfhs: "SCFHS: (B) 'Ethics'. Justice (B) refers to fairness and the equitable distribution of resources and burdens (including workload) among all staff members."
+        },
+        {
+            id: 109,
+            v: "A nurse is involved in 'Policy Development.' What is the first step in the policy-making process?",
+            a: "Implementing the policy.",
+            b: "Problem identification and agenda setting.",
+            c: "Evaluating the policy's success.",
+            d: "Writing the final draft of the policy.",
+            k: "B",
+            str: "STR: Implementing the policy (A) to see if it works first.",
+            scfhs: "SCFHS: (B) 'Management'. You cannot create a policy until you identify that a problem exists (B) and that it is important enough to be addressed by the organization."
+        },
+        {
+            id: 110,
+            v: "What is the primary characteristic of a 'High-Reliability Organization' (HRO) in healthcare?",
+            a: "A culture of silence regarding errors.",
+            b: "A preoccupation with failure and a commitment to resilience and safety.",
+            c: "Having the most expensive equipment in the country.",
+            d: "A very strict hierarchy where no one can speak to the manager.",
+            k: "B",
+            str: "STR: A culture of silence (A) so patients don't get worried.",
+            scfhs: "SCFHS: (B) 'Management'. HROs (B) operate in complex, high-hazard domains for extended periods without serious accidents by constantly looking for 'near misses' and learning from them."
+        },
+        {
+            id: 111,
+            v: "Which 'Nursing Theory' focuses on the concept of 'Unitary Human Beings' and energy fields that are integral with the universe?",
+            a: "Jean Watson.",
+            b: "Martha Rogers.",
+            c: "Betty Neuman.",
+            d: "Callista Roy.",
+            k: "B",
+            str: "STR: Jean Watson (A) as she focused on the soul.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Rogers (B) viewed humans as irreducible, four-dimensional energy fields. Her theory is the basis for many 'Alternative' therapies like Therapeutic Touch."
+        },
+        {
+            id: 112,
+            v: "What is 'Collective Bargaining' in the context of nursing?",
+            a: "A group of nurses buying groceries together to save money.",
+            b: "A process where a union negotiates with an employer on behalf of a group of employees.",
+            c: "A nurse arguing with a physician about a patient's care.",
+            d: "The hospital's board of directors setting the budget.",
+            k: "B",
+            str: "STR: A nurse arguing with a physician (C).",
+            scfhs: "SCFHS: (B) 'Management'. Collective bargaining (B) usually focuses on wages, hours, and working conditions, and it is governed by specific labor laws."
+        },
+        {
+            id: 113,
+            v: "Which delegation 'Right' ensures that the nurse provides the NAP with specific information on what data to collect and when to report back?",
+            a: "Right Task.",
+            b: "Right Communication/Direction.",
+            c: "Right Supervision.",
+            d: "Right Person.",
+            k: "B",
+            str: "STR: Right Supervision (C) to watch the NAP while they work.",
+            scfhs: "SCFHS: (B) 'Delegation'. Right Communication (B) requires that the nurse be 'clear, concise, correct, and complete' when giving instructions for a delegated task."
+        },
+        {
+            id: 114,
+            v: "A nurse manager is calculating 'Absenteeism.' Why is this an important metric?",
+            a: "It shows how many patients are missing their appointments.",
+            b: "It indicates unit morale, staff health, and significantly impacts the budget and workload.",
+            c: "It measures the number of hours a nurse sleeps.",
+            d: "It counts the number of holidays in a year.",
+            k: "B",
+            str: "STR: It shows how many patients are missing (A).",
+            scfhs: "SCFHS: (B) 'Management'. High absenteeism (B) increases the stress on the remaining staff, leads to increased 'burnout,' and forces the use of expensive overtime or agency staff."
+        },
+        {
+            id: 115,
+            v: "Which 'Legal Term' describes the employer's responsibility for the actions of their employees while they are working?",
+            a: "Fidelity.",
+            b: "Respondeat Superior (Vicarious Liability).",
+            c: "Autonomy.",
+            d: "Veracity.",
+            k: "B",
+            str: "STR: Fidelity (A) as the employer is faithful to the nurse.",
+            scfhs: "SCFHS: (B) 'Ethical/Legal'. Respondeat Superior (B) means 'Let the master answer.' It means the hospital is generally liable for a nurse's negligence if it occurred during the scope of employment."
+        },
+        {
+            id: 116,
+            v: "In 'Nursing Research,' what is a 'Literature Review'?",
+            a: "Writing a book about nursing.",
+            b: "A systematic search and summary of published studies on a specific topic.",
+            c: "Asking the librarian for a random book.",
+            d: "Critiquing a colleague's charting.",
+            k: "B",
+            str: "STR: Writing a book (A) about your personal experiences.",
+            scfhs: "SCFHS: (B) 'Philosophy'. The literature review (B) identifies what is already known about a problem and helps the researcher justify the need for a new study."
+        },
+        {
+            id: 117,
+            v: "A nurse manager is using 'Transactional Leadership.' Which behavior is an example of this?",
+            a: "Inspiring the staff with a vision of the future.",
+            b: "Giving a nurse a 'Employee of the Month' award and a bonus for meeting safety goals.",
+            c: "Asking the staff for their feelings about the unit manager.",
+            d: "Leaving the unit for the day without giving any instructions.",
+            k: "B",
+            str: "STR: Inspiring the staff (A) to be the best they can be.",
+            scfhs: "SCFHS: (B) 'Management'. Transactional leaders (B) use a 'system of rewards and punishments' to gain compliance and meet organizational goals."
+        },
+        {
+            id: 118,
+            v: "What is the primary benefit of 'Electronic Health Records' (EHR) for nursing management?",
+            a: "It makes the nurse's desk look cleaner.",
+            b: "It allows for real-time data tracking of quality indicators and patient outcomes.",
+            c: "It allows nurses to share patient photos on social media easily.",
+            d: "It prevents the need for any verbal communication between staff.",
+            k: "B",
+            str: "STR: It makes the desk cleaner (A) without paper files.",
+            scfhs: "SCFHS: (B) 'Management'. EHRs (B) provide 'Big Data' that managers can analyze to identify trends in falls, infections, or medication errors across the entire hospital."
+        },
+        {
+            id: 119,
+            v: "Which 'Nursing Theory' describes the person as an 'Energy Field' that is in constant interaction with the environment (Simultaneity Paradigm)?",
+            a: "Dorothea Orem.",
+            b: "Martha Rogers / Rosemarie Rizzo Parse.",
+            c: "Virginia Henderson.",
+            d: "Florence Nightingale.",
+            k: "B",
+            str: "STR: Florence Nightingale (D) as she focused on the air and light.",
+            scfhs: "SCFHS: (B) 'Philosophy'. Rogers and Parse (B) are part of the 'Simultaneity' school, which sees the person as a whole that is more than the sum of its parts, interacting with the universe."
+        },
+        {
+            id: 120,
+            v: "A nurse manager is evaluating 'Staffing Adequacy.' What is the most important factor to consider beyond just the 'number' of nurses?",
+            a: "The color of the scrubs they are wearing.",
+            b: "The 'Acuity' (complexity and intensity) of the patients on the unit.",
+            c: "The age of the nurses.",
+            d: "The number of visitors in the lobby.",
+            k: "B",
+            str: "STR: The color of the scrubs (A) for professional identification.",
+            scfhs: "SCFHS: (B) 'Management'. Patient Acuity (B) determines the amount of nursing care required. Five stable patients may require less 'nursing time' than one very unstable patient."
+        }
+
+ // TERUSKAN SAMPAI 100 DENGAN FORMAT YANG SAMA
+   ];
+
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let timerInterval;
+    let secondsElapsed = 0;
+    let selectedOption = null;
+
+    function startExam() {
+        const nameInput = document.getElementById('candidate-name').value;
+        if (!nameInput) return alert("Please enter your name");
+        
+        document.getElementById('display-name').innerText = "Nurse: " + nameInput;
+        document.getElementById('welcome-screen').classList.remove('active');
+        document.getElementById('exam-screen').classList.add('active');
+        
+        startTimer();
+        loadQuestion();
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            secondsElapsed++;
+            let mins = Math.floor(secondsElapsed / 60);
+            let secs = secondsElapsed % 60;
+            document.getElementById('timer-text').innerText = 
+                `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }, 1000);
+    }
+
+    function loadQuestion() {
+        const q = rawQuestions[currentQuestionIndex];
+        selectedOption = null;
+        
+        document.getElementById('progress-text').innerText = `Q ${currentQuestionIndex + 1}/${rawQuestions.length}`;
+        document.getElementById('vignette').innerText = q.v;
+        document.getElementById('rationale-area').style.display = 'none';
+        document.getElementById('next-btn').disabled = true;
+        document.getElementById('rat-btn').disabled = true;
+
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = '';
+
+        const letters = ['A', 'B', 'C', 'D'];
+        const choiceTexts = [q.a, q.b, q.c, q.d];
+
+        choiceTexts.forEach((text, index) => {
+            const button = document.createElement('button');
+            button.className = 'opt';
+            button.innerText = `${letters[index]}. ${text}`;
+            button.onclick = () => selectChoice(button, letters[index]);
+            optionsDiv.appendChild(button);
+        });
+    }
+
+    function selectChoice(element, letter) {
+        const allOpts = document.querySelectorAll('.opt');
+        allOpts.forEach(opt => opt.classList.remove('selected'));
+        element.classList.add('selected');
+        
+        selectedOption = letter;
+        document.getElementById('next-btn').disabled = false;
+        document.getElementById('rat-btn').disabled = false;
+    }
+
+    function showRationale() {
+        const q = rawQuestions[currentQuestionIndex];
+        const area = document.getElementById('rationale-area');
+        
+        area.innerHTML = `
+            <p><strong>Correct Answer: ${q.k}</strong></p>
+            <p><strong>Strategy:</strong> ${q.str}</p>
+            <p><strong>Rationale:</strong> ${q.scfhs}</p>
+        `;
+        area.style.display = 'block';
+    }
+
+    function nextQuestion() {
+        if (selectedOption === rawQuestions[currentQuestionIndex].k) {
+            score++;
+        }
+
+        currentQuestionIndex++;
+
+        if (currentQuestionIndex < rawQuestions.length) {
+            loadQuestion();
+        } else {
+            finishExam();
+        }
+    }
+
+    function finishExam() {
+        clearInterval(timerInterval);
+        document.getElementById('exam-screen').classList.remove('active');
+        document.getElementById('result-screen').classList.add('active');
+        
+        const percent = Math.round((score / rawQuestions.length) * 100);
+        document.getElementById('score-display').innerText = percent + "%";
+        
+        const feedback = percent >= 70 ? "Excellent! You are ready for the SCFHS Exam." : "Keep practicing. Focus on Safety Protocols.";
+        document.getElementById('feedback-text').innerText = feedback;
+    }
+</script>
+</body>
+</html>
